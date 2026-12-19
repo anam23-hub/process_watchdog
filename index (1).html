@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProcWatch · Process Watchdog</title>
+<style>
+:root{--bg:#06070c;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.09);--tx:#e8ebf5;--mut:#8a92a8;--cy:#22d3ee;--vi:#8b5cf6;--ok:#34d399;--err:#fb7185;
+--sans:"Inter","SF Pro Display","Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono","SF Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;color:var(--tx);font:15px/1.5 var(--sans);background:
+radial-gradient(900px 500px at 12% -10%,rgba(139,92,246,.22),transparent 60%),
+radial-gradient(800px 500px at 100% 10%,rgba(34,211,238,.14),transparent 60%),var(--bg);padding:24px clamp(16px,3vw,40px) 40px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+.logo{display:flex;gap:14px;align-items:center}
+.gem{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cy),var(--vi));box-shadow:0 0 28px rgba(34,211,238,.4),0 0 40px rgba(139,92,246,.35)}
+h1{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.logo p{color:var(--mut);font-size:13px}
+.hr{display:flex;gap:10px;align-items:center}
+.pill{font-size:12.5px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+.pill.ok{color:var(--ok);border-color:rgba(52,211,153,.35)}
+.btn{padding:10px 18px;border-radius:11px;border:0;color:#fff;font:600 14px var(--sans);cursor:pointer;background:linear-gradient(135deg,#0ea5c6,var(--vi));transition:.2s;white-space:nowrap}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 22px rgba(139,92,246,.45)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:9px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05)}
+.card h2{font-size:15px;font-weight:650;margin-bottom:12px;letter-spacing:-.01em}
+.limits{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.lim{padding:14px 16px}
+.lim b{display:block;font-size:24px;letter-spacing:-.02em;background:linear-gradient(135deg,var(--cy),#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lim span{font-size:12.5px;color:var(--mut)}
+.lim code{display:block;font:11.5px var(--mono);color:#a78bfa;margin-top:2px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:18px;align-items:start}
+.col{display:grid;gap:18px}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.task{padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.28);transition:.25s;display:flex;flex-direction:column;gap:8px}
+.task:hover{border-color:rgba(167,139,250,.5);transform:translateY(-2px)}
+.task .top{display:flex;justify-content:space-between;align-items:center}
+.task b{font:650 14px var(--mono)}
+.st{font-size:11.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.task p{font-size:12.5px;color:var(--mut);min-height:36px}
+.cc{font:11px var(--mono);color:#a78bfa}
+.rr{display:flex;gap:12px;align-items:center;min-height:50px}
+.rr svg{flex:none}
+.ring{fill:none;stroke-width:4;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}
+.rt{stroke:rgba(255,255,255,.08)}
+.rg{stroke:var(--cy);stroke-dasharray:113.1;stroke-dashoffset:113.1;filter:drop-shadow(0 0 4px var(--cy))}
+.sec{font:600 11px var(--mono);fill:var(--tx);text-anchor:middle}
+.info{font:12px var(--mono);color:var(--mut);min-width:0}
+.dots{display:flex;gap:5px;margin-top:4px}
+.dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.12)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.fail{background:var(--err);box-shadow:0 0 8px var(--err)}.dot.run{background:var(--cy);box-shadow:0 0 8px var(--cy);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.res{font-size:12px;color:var(--mut);min-height:34px}
+.task.queued .st{color:#c4b5fd}
+.task.running{border-color:rgba(34,211,238,.6);box-shadow:0 0 28px rgba(34,211,238,.18)}.task.running .st{color:var(--cy);border-color:rgba(34,211,238,.5)}
+.task.ok{border-color:rgba(52,211,153,.5)}.task.ok .st{color:var(--ok);border-color:rgba(52,211,153,.5)}.task.ok .res{color:#a7f3d0}
+.task.retry{border-color:rgba(167,139,250,.6);box-shadow:0 0 24px rgba(139,92,246,.2)}.task.retry .st{color:#c4b5fd;border-color:rgba(167,139,250,.5)}
+.task.fail{border-color:rgba(251,113,133,.5)}.task.fail .st{color:var(--err);border-color:rgba(251,113,133,.5)}.task.fail .res{color:#fecdd3}
+.stage{border-radius:14px;background:radial-gradient(circle at 50% 0,rgba(139,92,246,.10),transparent 70%),rgba(0,0,0,.35);border:1px solid var(--line);overflow:hidden}
+#tree{display:block;width:100%;height:300px}
+.edge{fill:none;stroke:rgba(138,146,168,.4);stroke-width:1.6}
+.edge.rs{stroke:#a78bfa;stroke-dasharray:5 5;stroke-width:2}
+.pn rect{fill:#0d1120;stroke:rgba(167,139,250,.55);stroke-width:1.4;transition:.3s}
+.pn{filter:drop-shadow(0 0 7px rgba(139,92,246,.35))}
+.pn.run rect{fill:#0a2431;stroke:var(--cy);animation:pulse 1s infinite}
+.pn.ok rect{fill:#0b2a22;stroke:var(--ok)}.pn.fail rect{fill:#2a0f1a;stroke:var(--err)}
+.pn.kill rect{fill:#2a0f1a;stroke:#fff;stroke-width:2.4}
+.pl{fill:#fff;font:700 13px var(--mono);text-anchor:middle}.ps{fill:var(--mut);font:10.5px var(--mono);text-anchor:middle}
+.log{font:12.5px/1.7 var(--mono);height:420px;overflow:auto;background:rgba(0,0,0,.4);border-radius:12px;padding:12px;border:1px solid var(--line)}
+.log div{animation:fade .3s both;white-space:pre-wrap;word-break:break-word}
+@keyframes fade{from{opacity:0}}
+.ls{color:var(--cy)}.lo{color:var(--ok)}.lf{color:var(--err)}.lw{color:#c4b5fd}.lc{color:var(--mut)}.lh{color:#fff;font-weight:700;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font:600 13px var(--mono);white-space:nowrap;padding-right:12px}
+.g{color:var(--ok)}.r{color:var(--err)}
+.empty{color:var(--mut);font-size:13px}
+@media(max-width:980px){main{grid-template-columns:1fr}.limits{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="gem"></div><div><h1>ProcWatch</h1><p>A parent process that starts, watches and controls child processes</p></div></div>
+  <div class="hr"><span id="status" class="pill">Connecting…</span><button class="btn" id="runAll" onclick="startRun(TASKS.map(t=>t.n))">Run all tasks</button></div>
+</header>
+
+<section class="limits">
+  <div class="card lim"><b>2 s</b><span>CPU time per child</span><code>setrlimit(RLIMIT_CPU)</code></div>
+  <div class="card lim"><b>200 MB</b><span>Memory per child</span><code>setrlimit(RLIMIT_AS)</code></div>
+  <div class="card lim"><b>5 s</b><span>Wall-clock timeout</span><code>waitpid(WNOHANG) + SIGKILL</code></div>
+  <div class="card lim"><b>1</b><span>Restart after failure</span><code>fork() again</code></div>
+</section>
+
+<main>
+  <div class="col">
+    <div class="card"><h2>Child processes</h2><div class="tasks" id="tasks"></div></div>
+    <div class="card"><h2>Process tree</h2><div class="stage"><svg id="tree" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid meet"></svg></div></div>
+  </div>
+  <div class="col">
+    <div class="card"><h2>Live event log</h2><div class="log" id="log"><div class="lc">Press “Run all tasks” or run a single child.</div></div></div>
+    <div class="card"><h2>Summary</h2><div id="summary" class="empty">The summary appears when a run finishes.</div></div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TASKS = [
+  {n:'good',       d:'Works for 3 seconds, then exits with 0', c:'exit code 0'},
+  {n:'crash',      d:'Exits with error code 1',                c:'WEXITSTATUS ≠ 0'},
+  {n:'segfault',   d:'Writes through a NULL pointer',          c:'SIGSEGV'},
+  {n:'hang',       d:'Sleeps forever, uses no CPU',            c:'timeout + SIGKILL'},
+  {n:'cpu_hog',    d:'Busy loop at 100% CPU',                  c:'RLIMIT_CPU → SIGXCPU'},
+  {n:'memory_hog', d:'Grabs 10 MB until malloc fails',         c:'RLIMIT_AS → exit 3'}];
+const LIM = {timeout: 5, restarts: 1};
+const LABEL = {idle:'Idle', queued:'Queued', running:'Running', ok:'Passed', retry:'Restarting', fail:'Gave up'};
+let S = {}, order = [], nodes = [], online = true, running = false;
+
+function fresh() { S = {}; TASKS.forEach(t => S[t.n] = {state:'idle', attempt:0, pid:'', start:0, result:'', hist:[]}); nodes = []; }
+fresh();
+
+// ---------- read one line of the watchdog's output and update the picture ----------
+const last = t => nodes.filter(n => n.t === t).pop();
+function ingest(l) {
+  let m;
+  if (m = l.match(/START\s+(\S+)\s+pid=(\d+) attempt=(\d+)/)) {
+    const s = S[m[1]]; if (!s) return;
+    s.state = 'running'; s.pid = m[2]; s.attempt = +m[3]; s.start = Date.now();
+    nodes.push({t: m[1], pid: m[2], a: +m[3], st: 'run'});
+  } else if (m = l.match(/TIMEOUT\s+(\S+)/)) {
+    const n = last(m[1]); if (n) n.st = 'kill';
+  } else if (m = l.match(/RESULT\s+(\S+)\s+(.*)$/)) {
+    const s = S[m[1]], n = last(m[1]); if (!s || !n) return;
+    const ok = /^finished normally/.test(m[2]);
+    s.result = m[2]; s.start = 0; s.hist.push(ok); n.st = ok ? 'ok' : 'fail';
+    s.state = ok ? 'ok' : (s.attempt > LIM.restarts ? 'fail' : 'retry');
+  }
+  if (l.trim()) addLog(l);
+  draw();
+}
+const cls = l => /START/.test(l) ? 'ls' : /TIMEOUT|RESTART/.test(l) ? 'lw' : /RESULT/.test(l) ? (/finished normally/.test(l) ? 'lo' : 'lf')
+  : /^===|SUMMARY/.test(l) ? 'lh' : /^\s+\[/.test(l) ? 'lc' : '';
+function addLog(l) {
+  const box = $('#log'); box.insertAdjacentHTML('beforeend', `<div class="${cls(l)}">${esc(l)}</div>`); box.scrollTop = box.scrollHeight;
+}
+
+// ---------- drawing ----------
+function draw() { renderCards(); renderTree(); }
+function renderCards() {
+  $('#tasks').innerHTML = TASKS.map(({n, d, c}) => {
+    const s = S[n], dots = [1, 2].map(i => `<span class="dot ${s.hist[i - 1] === undefined ? (s.state === 'running' && s.attempt === i ? 'run' : '') : (s.hist[i - 1] ? 'ok' : 'fail')}"></span>`).join('');
+    const res = s.result ? esc(s.result) + (s.state === 'fail' ? ' (gave up)' : '') : '';
+    return `<div class="task ${s.state}"><div class="top"><b>${n}</b><span class="st">${LABEL[s.state]}</span></div><p>${d}</p><span class="cc">${c}</span>
+    <div class="rr"><svg width="48" height="48" viewBox="0 0 48 48"><circle class="ring rt" cx="24" cy="24" r="18"/><circle class="ring rg" id="ring_${n}" cx="24" cy="24" r="18"/><text class="sec" id="sec_${n}" x="24" y="28">${s.state === 'running' ? '0.0s' : ''}</text></svg>
+    <div class="info">${s.pid ? 'pid ' + s.pid : 'no process'}<div class="dots">${dots}</div></div></div>
+    <div class="res">${res}</div><button class="btn sm" ${running ? 'disabled' : ''} onclick="startRun(['${n}'])">Run</button></div>`;
+  }).join('');
+  $('#runAll').disabled = running;
+}
+function renderTree() {
+  const cols = Math.max(order.length, 3), W = cols * 150 + 40, px = W / 2;
+  const h = `<g class="pn run"><rect x="${px - 62}" y="18" width="124" height="44" rx="14"/><text class="pl" x="${px}" y="38">watchdog</text><text class="ps" x="${px}" y="53">parent · fork()</text></g>`;
+  let e = '', p = '';
+  nodes.forEach(n => {
+    const x = 20 + order.indexOf(n.t) * 150 + 75, y = 120 + (n.a - 1) * 90, top = n.a === 1 ? [px, 62] : [x, y - 90 + 44];
+    e += `<path class="edge ${n.a > 1 ? 'rs' : ''}" d="M${top[0]} ${top[1]}C${top[0]} ${top[1] + (y - top[1]) / 2},${x} ${y - (y - top[1]) / 2},${x} ${y}"/>`;
+    p += `<g class="pn ${n.st}"><rect x="${x - 60}" y="${y}" width="120" height="44" rx="14"/><text class="pl" x="${x}" y="${y + 19}">${esc(n.t)}</text><text class="ps" x="${x}" y="${y + 34}">pid ${n.pid} · try ${n.a}</text></g>`;
+  });
+  const t = $('#tree'); t.setAttribute('viewBox', `0 0 ${W} 300`); t.innerHTML = e + h + p;
+}
+setInterval(() => TASKS.forEach(({n}) => {   // the countdown ring fills toward the 5 s timeout
+  const s = S[n], r = $('#ring_' + n); if (s.state !== 'running' || !r) return;
+  const el = (Date.now() - s.start) / 1000; r.style.strokeDashoffset = 113.1 * (1 - Math.min(1, el / LIM.timeout)); $('#sec_' + n).textContent = el.toFixed(1) + 's';
+}), 100);
+
+function renderSummary() {
+  $('#summary').innerHTML = '<table>' + order.map(n => {
+    const s = S[n], ok = s.state === 'ok';
+    return `<tr><td>${n}</td><td class="${ok ? 'g' : 'r'}">${esc(s.result)}${ok ? '' : ' (gave up)'}<br><span class="cc">${s.hist.length} attempt${s.hist.length === 1 ? '' : 's'}</span></td></tr>`;
+  }).join('') + '</table>';
+}
+
+// ---------- running: ask the C++ bridge, or play a demo if it is not there ----------
+function setStatus() { const s = $('#status'); s.textContent = online ? 'Bridge online' : 'Offline demo: bridge not reached'; s.classList.toggle('ok', online); }
+async function startRun(names) {
+  if (running) return;
+  fresh(); order = names; running = true; $('#log').innerHTML = ''; $('#summary').innerHTML = '<span class="empty">Running…</span>';
+  names.forEach(n => S[n].state = 'queued'); draw();
+  if (online) {
+    try {
+      const r = await (await fetch('/api/run?tasks=' + names.join(','), {cache: 'no-store'})).json();
+      if (!r.ok) { addLog(r.message); running = false; draw(); return; }
+      let off = 0;
+      for (;;) {
+        await sleep(250);
+        const d = await (await fetch('/api/status?since=' + off, {cache: 'no-store'})).json();
+        d.lines.forEach(ingest); off += d.lines.length;
+        if (d.done) break;
+      }
+      return finish();
+    } catch (e) { if (nodes.length) return finish(); online = false; setStatus(); }
+  }
+  await simulate(names); finish();
+}
+function finish() { running = false; draw(); renderSummary(); }
+
+// Demo mode: replays what the real watchdog prints (same line format) so the UI can be shown without the server
+const FAIL = {crash:'crashed with error (exit code 1)', segfault:'killed by signal 11 (Segmentation fault)', hang:'hung, killed after 5s timeout',
+  cpu_hog:'CPU time limit exceeded (killed by SIGXCPU)', memory_hog:'memory limit exceeded (malloc failed)'};
+const SAY = {good:'  [good] working... ', crash:'  [crash] something went wrong, exiting with code 1', segfault:'  [segfault] writing to NULL pointer',
+  hang:'  [hang] stuck forever...', cpu_hog:'  [cpu_hog] burning CPU...', memory_hog:'  [memory_hog] eating memory...'};
+const WAIT = {crash:150, segfault:150, hang:5000, cpu_hog:2000, memory_hog:500};
+async function simulate(names) {
+  const clk = () => new Date().toTimeString().slice(0, 8);
+  for (const t of names) {
+    ingest(`=== Running task: ${t} ===`);
+    for (let a = 1; a <= LIM.restarts + 1; a++) {
+      const pid = 4000 + Math.floor(Math.random() * 5000);
+      ingest(`${clk()}  START   ${t.padEnd(10)} pid=${pid} attempt=${a}`);
+      if (t === 'good') for (let i = 1; i <= 3; i++) { ingest(SAY.good + i); await sleep(1000); }
+      else { ingest(SAY[t]); await sleep(WAIT[t]); }
+      if (t === 'hang') ingest(`${clk()}  TIMEOUT ${t.padEnd(10)} pid=${pid} running > 5s, sending SIGKILL`);
+      ingest(`${clk()}  RESULT  ${t.padEnd(10)} ${FAIL[t] || 'finished normally'}`);
+      if (!FAIL[t]) break;
+      if (a <= LIM.restarts) { ingest(`${clk()}  RESTART ${t.padEnd(10)} trying again`); await sleep(300); }
+    }
+  }
+}
+
+// ---------- start ----------
+fetch('/api/status?since=0', {cache: 'no-store'}).then(r => r.json()).catch(() => { online = false; }).then(setStatus);
+draw();
+</script>
+</body>
+</html>
